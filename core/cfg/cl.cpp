@@ -6,7 +6,6 @@
 #include <cstring>
 
 #include "cfg/cfg.h"
-#include "rend/bezel.h"
 #include "stdclass.h"
 
 static int setconfig(char *arg[], int cl)
@@ -81,10 +80,6 @@ static int showhelp()
 	printf("-config	section:key=value     add a virtual config value;\n");
 	printf("                              virtual config values won't be saved to the .cfg file\n");
 	printf("                              unless a different value is written to them\n");
-	printf("-bezel FILE                   display FILE as a transparent PNG bezel\n");
-	printf("-bezel-viewport X,Y,W,H       set the game viewport in PNG pixel coordinates\n");
-	printf("                              (WxH centers a size-only viewport)\n");
-	printf("-bezel-scale MODE             scale artwork using fit, fill, or stretch (default: fit)\n");
 	printf("-help                         display this help\n");
 
 	exit(0);
@@ -94,7 +89,6 @@ static int showhelp()
 void ParseCommandLine(int argc,char* argv[])
 {
 	settings.content.path.clear();
-	bezel::reset();
 	int cl=argc-2;
 	char** arg=argv+1;
 	while(cl>=0)
@@ -108,43 +102,6 @@ void ParseCommandLine(int argc,char* argv[])
 			int as=setconfig(arg,cl);
 			cl-=as;
 			arg+=as;
-		}
-		else if (stricmp(*arg,"-bezel")==0 || stricmp(*arg,"--bezel")==0)
-		{
-			if (cl < 1)
-				WARN_LOG(COMMON, "--bezel requires a PNG file path");
-			else
-			{
-				bezel::setImagePath(arg[1]);
-				cl--;
-				arg++;
-			}
-		}
-		else if (stricmp(*arg,"-bezel-viewport")==0 || stricmp(*arg,"--bezel-viewport")==0)
-		{
-			if (cl < 1)
-				WARN_LOG(COMMON, "--bezel-viewport requires x,y,width,height or widthxheight");
-			else
-			{
-				std::string error;
-				if (!bezel::setViewport(arg[1], error))
-					WARN_LOG(COMMON, "Invalid --bezel-viewport: %s", error.c_str());
-				cl--;
-				arg++;
-			}
-		}
-		else if (stricmp(*arg,"-bezel-scale")==0 || stricmp(*arg,"--bezel-scale")==0)
-		{
-			if (cl < 1)
-				WARN_LOG(COMMON, "--bezel-scale requires fit, fill, or stretch");
-			else
-			{
-				std::string error;
-				if (!bezel::setScaleMode(arg[1], error))
-					WARN_LOG(COMMON, "Invalid --bezel-scale: %s", error.c_str());
-				cl--;
-				arg++;
-			}
 		}
 #if defined(__APPLE__)
 		else if (!strncmp(*arg, "-NSDocumentRevisions", 20))
@@ -183,7 +140,4 @@ void ParseCommandLine(int argc,char* argv[])
 		arg++;
 		cl--;
 	}
-	std::string bezelError;
-	if (!bezel::finishConfiguration(bezelError))
-		WARN_LOG(COMMON, "Bezel disabled: %s", bezelError.c_str());
 }

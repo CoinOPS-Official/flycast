@@ -86,18 +86,29 @@ enable_x11_keyboard = -1
 \fB-config section:option=value\fR
 Temporarily override a value of the config file.
 
-.TP
-\fB-bezel FILE\fR
-Display FILE as a transparent PNG bezel over the game.
+.PP
+Bezels use Flycast's normal temporary configuration override syntax. The
+following values are available in the \fBconfig\fR section:
 
 .TP
-\fB-bezel-viewport X,Y,W,H\fR
-Set the game viewport using coordinates in the bezel PNG. A value in the form
-\fBWIDTHxHEIGHT\fR centers a size-only viewport in the image.
+\fBrend.BezelFile\fR
+Path to a transparent PNG bezel.
 
 .TP
-\fB-bezel-scale MODE\fR
-Scale the bezel layout using \fBfit\fR, \fBfill\fR, or \fBstretch\fR. The default is \fBfit\fR.
+\fBrend.BezelViewport\fR
+Game viewport in PNG coordinates, formatted as \fBX:Y:WIDTH:HEIGHT\fR. Colons
+are used because commas separate multiple \fB-config\fR assignments. A value
+formatted as \fBWIDTHxHEIGHT\fR centers a size-only viewport in the image.
+
+.TP
+\fBrend.BezelScale\fR
+Artwork scale mode: \fBfit\fR, \fBfill\fR, or \fBstretch\fR. The default is \fBfit\fR.
+
+.PP
+For example:
+
+.IP
+flycast -config config:rend.BezelFile=bezel.png,config:rend.BezelViewport=320:180:1280:960,config:rend.BezelScale=fit game.chd
 
 .TP
 \fB[IMAGE FILE]\fR

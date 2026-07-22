@@ -43,13 +43,14 @@ struct Config {
 	bool valid = false;
 };
 
-// Command-line configuration. finishConfiguration() validates the complete set
-// after options have been parsed, so options may be supplied in any order.
+// finishConfiguration() validates a complete configuration after its values
+// have been loaded from Flycast's option system.
 void reset();
 void setImagePath(std::string path);
 bool setViewport(std::string_view value, std::string& error);
 bool setScaleMode(std::string_view value, std::string& error);
 bool finishConfiguration(std::string& error);
+void loadFromConfig();
 
 const Config& getConfig();
 bool isEnabled();

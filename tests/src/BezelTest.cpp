@@ -53,7 +53,7 @@ TEST(BezelConfig, ParsesViewportAndScaleMode)
 {
 	bezel::reset();
 	std::string error;
-	ASSERT_TRUE(bezel::setViewport("10,20,640,480", error));
+	ASSERT_TRUE(bezel::setViewport("10:20:640:480", error));
 	ASSERT_TRUE(bezel::setScaleMode("FILL", error));
 
 	const bezel::Config& config = bezel::getConfig();

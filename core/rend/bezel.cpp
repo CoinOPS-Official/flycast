@@ -11,6 +11,10 @@
 #include "bezel.h"
 
 #include "types.h"
+#ifndef LIBRETRO
+#include "cfg/option.h"
+#include "stdclass.h"
+#endif
 
 #include <stb_image.h>
 
@@ -25,17 +29,17 @@
 
 namespace bezel {
 
-static Config config;
+static Config bezelConfig;
 
 void reset()
 {
-	config = {};
+	bezelConfig = {};
 }
 
 void setImagePath(std::string path)
 {
-	config.imagePath = std::move(path);
-	config.valid = false;
+	bezelConfig.imagePath = std::move(path);
+	bezelConfig.valid = false;
 }
 
 static bool parsePositiveFloat(std::string_view value, float& result)
@@ -78,13 +82,13 @@ static std::vector<std::string_view> split(std::string_view value, char delimite
 bool setViewport(std::string_view value, std::string& error)
 {
 	Rect viewport;
-	auto fields = split(value, ',');
+	auto fields = split(value, ':');
 	if (fields.size() == 4)
 	{
 		if (!parseFloat(fields[0], viewport.x) || !parseFloat(fields[1], viewport.y)
 				|| !parsePositiveFloat(fields[2], viewport.width) || !parsePositiveFloat(fields[3], viewport.height))
 		{
-			error = "viewport must contain numeric x,y,width,height values with positive width and height";
+			error = "viewport must contain numeric x:y:width:height values with positive width and height";
 			return false;
 		}
 	}
@@ -94,15 +98,15 @@ bool setViewport(std::string_view value, std::string& error)
 		if (fields.size() != 2 || !parsePositiveFloat(fields[0], viewport.width)
 				|| !parsePositiveFloat(fields[1], viewport.height))
 		{
-			error = "viewport must be x,y,width,height or widthxheight";
+			error = "viewport must be x:y:width:height or widthxheight";
 			return false;
 		}
 		// A size-only viewport is centered once the image dimensions are known.
 		viewport.x = viewport.y = -1.f;
 	}
-	config.viewport = viewport;
-	config.viewportSet = true;
-	config.valid = false;
+	bezelConfig.viewport = viewport;
+	bezelConfig.viewportSet = true;
+	bezelConfig.valid = false;
 	return true;
 }
 
@@ -111,71 +115,87 @@ bool setScaleMode(std::string_view value, std::string& error)
 	std::string mode(value);
 	std::transform(mode.begin(), mode.end(), mode.begin(), [](unsigned char c) { return (char)std::tolower(c); });
 	if (mode == "fit")
-		config.scaleMode = ScaleMode::Fit;
+		bezelConfig.scaleMode = ScaleMode::Fit;
 	else if (mode == "fill")
-		config.scaleMode = ScaleMode::Fill;
+		bezelConfig.scaleMode = ScaleMode::Fill;
 	else if (mode == "stretch")
-		config.scaleMode = ScaleMode::Stretch;
+		bezelConfig.scaleMode = ScaleMode::Stretch;
 	else
 	{
 		error = "scale mode must be fit, fill, or stretch";
 		return false;
 	}
-	config.valid = false;
+	bezelConfig.valid = false;
 	return true;
 }
 
 bool finishConfiguration(std::string& error)
 {
-	config.valid = false;
-	if (config.imagePath.empty())
+	bezelConfig.valid = false;
+	if (bezelConfig.imagePath.empty())
 		return true;
-	if (!config.viewportSet)
+	if (!bezelConfig.viewportSet)
 	{
-		error = "--bezel requires --bezel-viewport";
+		error = "rend.BezelFile requires rend.BezelViewport";
 		return false;
 	}
 
-	FILE *file = nowide::fopen(config.imagePath.c_str(), "rb");
+	FILE *file = nowide::fopen(bezelConfig.imagePath.c_str(), "rb");
 	if (file == nullptr)
 	{
-		error = "cannot open bezel image '" + config.imagePath + "'";
+		error = "cannot open bezel image '" + bezelConfig.imagePath + "'";
 		return false;
 	}
 	int channels = 0;
-	const bool imageValid = stbi_info_from_file(file, &config.imageWidth, &config.imageHeight, &channels) != 0;
+	const bool imageValid = stbi_info_from_file(file, &bezelConfig.imageWidth, &bezelConfig.imageHeight, &channels) != 0;
 	std::fclose(file);
-	if (!imageValid || config.imageWidth <= 0 || config.imageHeight <= 0)
+	if (!imageValid || bezelConfig.imageWidth <= 0 || bezelConfig.imageHeight <= 0)
 	{
-		error = "cannot read bezel image '" + config.imagePath + "'";
+		error = "cannot read bezel image '" + bezelConfig.imagePath + "'";
 		return false;
 	}
 
-	if (config.viewport.x == -1.f && config.viewport.y == -1.f)
+	if (bezelConfig.viewport.x == -1.f && bezelConfig.viewport.y == -1.f)
 	{
-		config.viewport.x = (config.imageWidth - config.viewport.width) / 2.f;
-		config.viewport.y = (config.imageHeight - config.viewport.height) / 2.f;
+		bezelConfig.viewport.x = (bezelConfig.imageWidth - bezelConfig.viewport.width) / 2.f;
+		bezelConfig.viewport.y = (bezelConfig.imageHeight - bezelConfig.viewport.height) / 2.f;
 	}
-	if (config.viewport.x < 0.f || config.viewport.y < 0.f
-			|| config.viewport.x + config.viewport.width > config.imageWidth
-			|| config.viewport.y + config.viewport.height > config.imageHeight)
+	if (bezelConfig.viewport.x < 0.f || bezelConfig.viewport.y < 0.f
+			|| bezelConfig.viewport.x + bezelConfig.viewport.width > bezelConfig.imageWidth
+			|| bezelConfig.viewport.y + bezelConfig.viewport.height > bezelConfig.imageHeight)
 	{
 		error = "bezel viewport must be inside the image bounds";
 		return false;
 	}
 
-	config.valid = true;
+	bezelConfig.valid = true;
 	return true;
+}
+
+void loadFromConfig()
+{
+#ifndef LIBRETRO
+	reset();
+	setImagePath(config::BezelFile.get());
+	if (bezelConfig.imagePath.empty())
+		return;
+
+	std::string error;
+	if (!setViewport(config::BezelViewport.get(), error)
+			|| !setScaleMode(config::BezelScale.get(), error)
+			|| !finishConfiguration(error))
+		WARN_LOG(COMMON, "Bezel disabled: %s", error.c_str());
+#endif
 }
 
 const Config& getConfig()
 {
-	return config;
+	return bezelConfig;
 }
 
 bool isEnabled()
 {
-	return config.valid;
+	return bezelConfig.valid;
 }
 
 Layout calculateLayout(int outputWidth, int outputHeight, int imageWidth, int imageHeight,
@@ -208,8 +228,8 @@ Layout getLayout(int outputWidth, int outputHeight)
 {
 	if (!isEnabled())
 		return {};
-	return calculateLayout(outputWidth, outputHeight, config.imageWidth, config.imageHeight,
-			config.viewport, config.scaleMode);
+	return calculateLayout(outputWidth, outputHeight, bezelConfig.imageWidth, bezelConfig.imageHeight,
+			bezelConfig.viewport, bezelConfig.scaleMode);
 }
 
 } // namespace bezel

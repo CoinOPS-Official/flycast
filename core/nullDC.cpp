@@ -12,6 +12,7 @@
 #include "debug/gdb_server.h"
 #include "archive/rzip.h"
 #include "ui/mainui.h"
+#include "rend/bezel.h"
 #include "input/gamepad_device.h"
 #include "lua/lua.h"
 #include "stdclass.h"
@@ -81,6 +82,7 @@ int flycast_init(int argc, char* argv[])
 		LogManager::Init();
 		config::Settings::instance().load(false);
 	}
+	bezel::loadFromConfig();
 	gui_init();
 	os_CreateWindow();
 	os_SetupInput();

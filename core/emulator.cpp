@@ -33,6 +33,7 @@
 #include "audio/audiostream.h"
 #include "debug/gdb_server.h"
 #include "hw/pvr/Renderer_if.h"
+#include "rend/bezel.h"
 #include "hw/arm7/arm7_rec.h"
 #include "network/ggpo.h"
 #include "network/ice.h"
@@ -578,6 +579,7 @@ void Emulator::loadGame(const char *path, LoadProgress *progress)
 
 		config::Settings::instance().reset();
 		config::Settings::instance().load(false);
+		bezel::loadFromConfig();
 		dc_reset(true);
 		memset(&settings.network.md5, 0, sizeof(settings.network.md5));
 
@@ -749,6 +751,7 @@ void Emulator::unloadGame()
 		mcfg_DestroyDevices(true);
 		config::Settings::instance().reset();
 		config::Settings::instance().load(false);
+		bezel::loadFromConfig();
 		settings.content.path.clear();
 		settings.content.gameId.clear();
 		settings.content.fileName.clear();
@@ -860,6 +863,7 @@ void loadGameSpecificSettings()
 
 	// Reload per-game settings
 	config::Settings::instance().load(true);
+	bezel::loadFromConfig();
 
 	if (config::GGPOEnable || settings.raHardcoreMode)
 		config::Sh4Clock.override(200);
@@ -1117,6 +1121,7 @@ void Emulator::diskChange()
 {
 	config::Settings::instance().reset();
 	config::Settings::instance().load(false);
+	bezel::loadFromConfig();
 	custom_texture.terminate();
 	if (!settings.content.path.empty())
 	{
