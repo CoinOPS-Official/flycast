@@ -18,6 +18,7 @@
  */
 #include "gui.h"
 #include "rend/osd.h"
+#include "rend/bezel.h"
 #include "cfg/cfg.h"
 #include "imgui.h"
 #include "imgui_stdlib.h"
@@ -1549,10 +1550,30 @@ static std::string getFPSNotification()
 	return std::string(settings.input.fastForwardMode ? ">>" : "");
 }
 
+static void drawBezel()
+{
+	if (!bezel::isEnabled())
+		return;
+
+	static std::string texturePath;
+	static std::unique_ptr<ImguiFileTexture> texture;
+	const bezel::Config& config = bezel::getConfig();
+	if (texture == nullptr || texturePath != config.imagePath)
+	{
+		texturePath = config.imagePath;
+		texture = std::make_unique<ImguiFileTexture>(texturePath);
+	}
+
+	const bezel::Rect& image = bezel::getLayout(settings.display.width, settings.display.height).image;
+	texture->draw(ImGui::GetBackgroundDrawList(), ImVec2(image.x, image.y),
+			ImVec2(image.width, image.height), ImVec2(0.f, 0.f), ImVec2(1.f, 1.f));
+}
+
 void gui_draw_osd()
 {
 	gui_newFrame();
 	ImGui::NewFrame();
+	drawBezel();
 
 #ifdef USE_RACHIEVEMENTS
 	if (!achievements::notifier.draw())

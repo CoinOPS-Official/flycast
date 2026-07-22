@@ -1055,6 +1055,8 @@ target_sources(${PROJECT_NAME} PRIVATE
 		core/debug/gdb_server.h)
 
 target_sources(${PROJECT_NAME} PRIVATE
+		core/rend/bezel.cpp
+		core/rend/bezel.h
 		core/rend/CustomTexture.cpp
 		core/rend/CustomTexture.h
 		core/rend/osd.cpp

@@ -551,33 +551,37 @@ void DX11Renderer::displayFramebuffer()
 	shiftX *=  2.f / width;
 	shiftY *=  -2.f / height;
 
-	int outwidth = settings.display.width;
-	int outheight = settings.display.height;
-	float renderAR = aspectRatio;
-	if (config::Rotate90) {
-		std::swap(outwidth, outheight);
-		std::swap(shiftX, shiftY);
-		renderAR = 1 / renderAR;
-	}
-	
-	int dy = 0;
-	int dx = 0;
-	// handles the rotation on its own, so never pass config::Rotate90
-	getWindowboxDimensions(outwidth, outheight, renderAR, dx, dy, false);
-	
-	float x = (float)dx;
-	float y = (float)dy;
-	float w = (float)(outwidth - 2 * dx);
-	float h = (float)(outheight - 2 * dy);
+	const int outwidth = settings.display.width;
+	const int outheight = settings.display.height;
+	const OutputViewport outputViewport = getOutputViewport(outwidth, outheight, aspectRatio, config::Rotate90);
+	float x = (float)outputViewport.x;
+	float y = (float)outputViewport.y;
+	float w = (float)outputViewport.width;
+	float h = (float)outputViewport.height;
 
 	// Normalize
 	x = x * 2.f / outwidth - 1.f;
 	w *= 2.f / outwidth;
 	y = y * 2.f / outheight - 1.f;
 	h *= 2.f / outheight;
-	// Shift
-	x += shiftX;
-	y += shiftY;
+	if (config::Rotate90)
+	{
+		// The rotate shader maps (x, y) to (-y, x), so express the desired
+		// output rectangle in the shader's input coordinate system.
+		const float outputX = x;
+		const float outputY = y;
+		const float outputW = w;
+		const float outputH = h;
+		x = outputY + shiftY;
+		y = -(outputX + outputW) + shiftX;
+		w = outputH;
+		h = outputW;
+	}
+	else
+	{
+		x += shiftX;
+		y += shiftY;
+	}
 	deviceContext->OMSetBlendState(blendStates.getState(false), nullptr, 0xffffffff);
 	quad->draw(fbTextureView, samplers->getSampler(config::LinearInterpolation), nullptr, x, y, w, h, config::Rotate90);
 #endif

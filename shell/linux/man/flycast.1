@@ -87,6 +87,19 @@ enable_x11_keyboard = -1
 Temporarily override a value of the config file.
 
 .TP
+\fB-bezel FILE\fR
+Display FILE as a transparent PNG bezel over the game.
+
+.TP
+\fB-bezel-viewport X,Y,W,H\fR
+Set the game viewport using coordinates in the bezel PNG. A value in the form
+\fBWIDTHxHEIGHT\fR centers a size-only viewport in the image.
+
+.TP
+\fB-bezel-scale MODE\fR
+Scale the bezel layout using \fBfit\fR, \fBfill\fR, or \fBstretch\fR. The default is \fBfit\fR.
+
+.TP
 \fB[IMAGE FILE]\fR
 Load a specific image file.
 

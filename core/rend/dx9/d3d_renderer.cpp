@@ -1217,16 +1217,16 @@ void D3DRenderer::displayFramebuffer()
 	devCache.SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
 	device->ColorFill(backbuffer, 0, D3DCOLOR_COLORVALUE(VO_BORDER_COL.red(), VO_BORDER_COL.green(), VO_BORDER_COL.blue(), 1.f));
 	
-	int dx = 0;
-	int dy = 0;
-	getWindowboxDimensions(settings.display.width, settings.display.height, aspectRatio, dx, dy, config::Rotate90);
+	const OutputViewport outputViewport = getOutputViewport(settings.display.width, settings.display.height,
+			aspectRatio, config::Rotate90);
 
 	float shiftX, shiftY;
 	getVideoShift(shiftX, shiftY);
-	if (!config::Rotate90 && shiftX == 0 && shiftY == 0)
+	if (!bezel::isEnabled() && !config::Rotate90 && shiftX == 0 && shiftY == 0)
 	{
 		RECT rs { 0, 0, (long)width, (long)height };
-		RECT rd { dx, dy, settings.display.width - dx, settings.display.height - dy };
+		RECT rd { outputViewport.x, outputViewport.y,
+			outputViewport.x + outputViewport.width, outputViewport.y + outputViewport.height };
 		device->StretchRect(framebufferSurface, &rs, backbuffer, &rd,
 				config::LinearInterpolation ? D3DTEXF_LINEAR : D3DTEXF_POINT);	// This can fail if window is minimized
 	}
@@ -1252,10 +1252,10 @@ void D3DRenderer::displayFramebuffer()
 
 		device->SetFVF(D3DFVF_XYZ | D3DFVF_TEX1);
 		D3DVIEWPORT9 viewport;
-		viewport.X = dx;
-		viewport.Y = dy;
-		viewport.Width = settings.display.width - dx * 2;
-		viewport.Height = settings.display.height - dy * 2;
+		viewport.X = bezel::isEnabled() ? 0 : outputViewport.x;
+		viewport.Y = bezel::isEnabled() ? 0 : outputViewport.y;
+		viewport.Width = bezel::isEnabled() ? settings.display.width : outputViewport.width;
+		viewport.Height = bezel::isEnabled() ? settings.display.height : outputViewport.height;
 		viewport.MinZ = 0;
 		viewport.MaxZ = 1;
 		bool rc = SUCCEEDED(device->SetViewport(&viewport));
@@ -1266,10 +1266,34 @@ void D3DRenderer::displayFramebuffer()
 			 1,  1, 0.5f,  1, 0,
 			 1, -1, 0.5f,  1, 1,
 		};
-		coords[0] = coords[5] = -1.f + shiftX * 2.f / width;
-		coords[10] = coords[15] = coords[0] + 2;
-		coords[1] = coords[11] = 1.f - shiftY * 2.f / height;
-		coords[6] = coords[16] = coords[1] - 2;
+		if (bezel::isEnabled())
+		{
+			const float left = outputViewport.x * 2.f / settings.display.width - 1.f;
+			const float right = (outputViewport.x + outputViewport.width) * 2.f / settings.display.width - 1.f;
+			const float top = 1.f - outputViewport.y * 2.f / settings.display.height;
+			const float bottom = 1.f - (outputViewport.y + outputViewport.height) * 2.f / settings.display.height;
+			if (config::Rotate90)
+			{
+				coords[0] = coords[5] = bottom;
+				coords[10] = coords[15] = top;
+				coords[1] = coords[11] = -left;
+				coords[6] = coords[16] = -right;
+			}
+			else
+			{
+				coords[0] = coords[5] = left;
+				coords[10] = coords[15] = right;
+				coords[1] = coords[11] = top;
+				coords[6] = coords[16] = bottom;
+			}
+		}
+		else
+		{
+			coords[0] = coords[5] = -1.f + shiftX * 2.f / width;
+			coords[10] = coords[15] = coords[0] + 2;
+			coords[1] = coords[11] = 1.f - shiftY * 2.f / height;
+			coords[6] = coords[16] = coords[1] - 2;
+		}
 
 		device->SetTexture(0, framebufferTexture);
 		device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, coords, sizeof(float) * 5);

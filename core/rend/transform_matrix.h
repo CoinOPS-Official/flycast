@@ -22,6 +22,7 @@
 #include "hw/pvr/Renderer_if.h"
 #include "hw/pvr/ta_ctx.h"
 #include "cfg/option.h"
+#include "rend/bezel.h"
 
 #include <glm/glm.hpp>
 #include <glm/gtx/transform.hpp>
@@ -284,7 +285,26 @@ inline static float getDCFramebufferAspectRatio()
 	return aspectRatio * config::ScreenStretching / 100.f;
 }
 
-inline static void getWindowboxDimensions(int outwidth, int outheight, float renderAR, int& dx, int& dy, bool rotate) {
+struct OutputViewport {
+	int x;
+	int y;
+	int width;
+	int height;
+};
+
+inline static OutputViewport getOutputViewport(int outwidth, int outheight, float renderAR, bool rotate) {
+	if (bezel::isEnabled())
+	{
+		const bezel::Rect& viewport = bezel::getLayout(outwidth, outheight).viewport;
+		const int left = (int)std::lround(viewport.x);
+		const int top = (int)std::lround(viewport.y);
+		const int right = (int)std::lround(viewport.x + viewport.width);
+		const int bottom = (int)std::lround(viewport.y + viewport.height);
+		return { left, top, std::max(1, right - left), std::max(1, bottom - top) };
+	}
+
+	int dx = 0;
+	int dy = 0;
 	if (config::IntegerScale) {
 		int fbh = config::RenderResolution;
 		int fbw = (int)((rotate ? 1 / renderAR : renderAR) * fbh);
@@ -309,6 +329,7 @@ inline static void getWindowboxDimensions(int outwidth, int outheight, float ren
 		else
 			dx = (int)roundf(outwidth * (1 - renderAR / screenAR) / 2.f);
 	}
+	return { dx, dy, outwidth - dx * 2, outheight - dy * 2 };
 }
 
 inline static void getVideoShift(float& x, float& y)

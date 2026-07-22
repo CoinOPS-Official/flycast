@@ -778,14 +778,14 @@ bool OpenGLRenderer::renderLastFrame()
 	if (framebuffer == nullptr)
 		return false;
 	
-	int dx = 0;
-	int dy = 0;
 	glcache.Disable(GL_SCISSOR_TEST);
-	getWindowboxDimensions(settings.display.width, settings.display.height, gl.ofbo.aspectRatio, dx, dy, config::Rotate90);
+	const OutputViewport viewport = getOutputViewport(settings.display.width, settings.display.height,
+			gl.ofbo.aspectRatio, config::Rotate90);
+	const int glY = settings.display.height - viewport.y - viewport.height;
 
 	if (gl.bogusBlitFramebuffer || config::Rotate90)
 	{
-		glViewport(dx, dy, settings.display.width - dx * 2, settings.display.height - dy * 2);
+		glViewport(viewport.x, glY, viewport.width, viewport.height);
 		glBindFramebuffer(GL_FRAMEBUFFER, gl.ofbo.origFbo);
 		glcache.ClearColor(VO_BORDER_COL.red(), VO_BORDER_COL.green(), VO_BORDER_COL.blue(), 1.f);
 		glClear(GL_COLOR_BUFFER_BIT);
@@ -817,7 +817,7 @@ bool OpenGLRenderer::renderLastFrame()
 		glcache.ClearColor(VO_BORDER_COL.red(), VO_BORDER_COL.green(), VO_BORDER_COL.blue(), 1.f);
 		glClear(GL_COLOR_BUFFER_BIT);
 		glBlitFramebuffer(-gl.ofbo.shiftX, -gl.ofbo.shiftY, framebuffer->getWidth() - gl.ofbo.shiftX, framebuffer->getHeight() - gl.ofbo.shiftY,
-				dx, settings.display.height - dy, settings.display.width - dx, dy,
+				viewport.x, glY + viewport.height, viewport.x + viewport.width, glY,
 				GL_COLOR_BUFFER_BIT, config::LinearInterpolation ? GL_LINEAR : GL_NEAREST);
     	glBindFramebuffer(GL_FRAMEBUFFER, gl.ofbo.origFbo);
 #endif

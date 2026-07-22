@@ -1011,13 +1011,15 @@ void VulkanContext::DrawFrame(vk::ImageView imageView, const vk::Extent2D& exten
 	else
 		quadPipeline->BindPipeline(commandBuffer);
 
-	int dx = 0;
-	int dy = 0;
-	getWindowboxDimensions(width, height, aspectRatio, dx, dy, config::Rotate90);
-	
-	vk::Viewport viewport(dx, dy, width - dx * 2, height - dy * 2);
+	const OutputViewport outputViewport = getOutputViewport(width, height, aspectRatio, config::Rotate90);
+	vk::Viewport viewport(outputViewport.x, outputViewport.y, outputViewport.width, outputViewport.height);
 	commandBuffer.setViewport(0, viewport);
-	commandBuffer.setScissor(0, vk::Rect2D(vk::Offset2D(dx, dy), vk::Extent2D(width - dx * 2, height - dy * 2)));
+	const int scissorLeft = std::max(0, outputViewport.x);
+	const int scissorTop = std::max(0, outputViewport.y);
+	const int scissorRight = std::min((int)width, outputViewport.x + outputViewport.width);
+	const int scissorBottom = std::min((int)height, outputViewport.y + outputViewport.height);
+	commandBuffer.setScissor(0, vk::Rect2D(vk::Offset2D(scissorLeft, scissorTop),
+			vk::Extent2D(std::max(0, scissorRight - scissorLeft), std::max(0, scissorBottom - scissorTop))));
 	if (config::Rotate90)
 		quadRotateDrawer->Draw(commandBuffer, imageView, vtx, !config::LinearInterpolation);
 	else
