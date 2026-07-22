@@ -12,6 +12,7 @@
 #include "stdclass.h"
 
 #include <csignal>
+#include <cstdlib>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -37,6 +38,58 @@ void os_DoEvents()
 }
 
 void common_linux_setup();
+
+static void addDirectoriesFromPath(std::vector<std::string>& dirs, const std::string& path, const std::string& suffix)
+{
+	std::string::size_type pos = 0;
+	std::string::size_type n = path.find(':', pos);
+	while (n != std::string::npos)
+	{
+		if (n != pos)
+			dirs.push_back(path.substr(pos, n - pos) + suffix);
+		pos = n + 1;
+		n = path.find(':', pos);
+	}
+	// Separator not found
+	if (pos < path.length())
+		dirs.push_back(path.substr(pos) + suffix);
+}
+
+#if defined(__linux__)
+
+// CoinOPS launches /app/bin/flycast with its portable emulator directory as cwd.
+static std::string find_portable_root()
+{
+	char *currentDirectory = getcwd(nullptr, 0);
+	if (currentDirectory == nullptr)
+		die("Unable to determine the current working directory\n");
+
+	std::string root(currentDirectory);
+	std::free(currentDirectory);
+	return root;
+}
+
+static void create_portable_directories(const std::string& root)
+{
+	static constexpr const char *directories[] {
+		"data", "mappings", "saves", "states", "textures", "bezels"
+	};
+	for (const char *directory : directories)
+	{
+		const std::string path = root + "/" + directory;
+		struct stat info;
+		if (flycast::stat(path.c_str(), &info) == 0)
+		{
+			if ((info.st_mode & S_IFDIR) == 0)
+				WARN_LOG(BOOT, "Portable path exists but is not a directory: %s", path.c_str());
+			continue;
+		}
+		if (!make_directory(path))
+			WARN_LOG(BOOT, "Cannot create portable directory: %s", path.c_str());
+	}
+}
+
+#else
 
 // Find the user config directory.
 // $HOME/.config/flycast on linux
@@ -94,22 +147,6 @@ static std::string find_user_data_dir()
 	}
 	// Unable to detect data dir, use the current folder
 	return ".";
-}
-
-static void addDirectoriesFromPath(std::vector<std::string>& dirs, const std::string& path, const std::string& suffix)
-{
-	std::string::size_type pos = 0;
-	std::string::size_type n = path.find(':', pos);
-	while (n != std::string::npos)
-	{
-		if (n != pos)
-			dirs.push_back(path.substr(pos, n - pos) + suffix);
-		pos = n + 1;
-		n = path.find(':', pos);
-	}
-	// Separator not found
-	if (pos < path.length())
-		dirs.push_back(path.substr(pos) + suffix);
 }
 
 // Find a file in the user and system config directories.
@@ -204,6 +241,8 @@ static std::vector<std::string> find_system_data_dirs()
 	return dirs;
 }
 
+#endif
+
 static const char *selfPath;
 
 void os_RunInstance(int argc, const char *argv[])
@@ -240,12 +279,32 @@ int main(int argc, char* argv[])
 	LogManager::Init();
 
 	// Set directories
+#if defined(__linux__)
+	const std::string portableRoot = find_portable_root();
+	set_user_config_dir(portableRoot);
+	set_user_data_dir(portableRoot);
+	add_system_data_dir(portableRoot + "/data");
+#ifdef FLYCAST_DATADIR
+	add_system_data_dir(FLYCAST_DATADIR);
+#endif
+	add_system_data_dir("/usr/local/share/flycast/");
+	add_system_data_dir("/usr/share/flycast/");
+	if (nowide::getenv("FLYCAST_BIOS_PATH") != nullptr)
+	{
+		std::vector<std::string> biosDirectories;
+		addDirectoriesFromPath(biosDirectories, nowide::getenv("FLYCAST_BIOS_PATH"), "/");
+		for (const auto& dir : biosDirectories)
+			add_system_data_dir(dir);
+	}
+	create_portable_directories(portableRoot);
+#else
 	set_user_config_dir(find_user_config_dir());
 	set_user_data_dir(find_user_data_dir());
 	for (const auto& dir : find_system_config_dirs())
 		add_system_config_dir(dir);
 	for (const auto& dir : find_system_data_dirs())
 		add_system_data_dir(dir);
+#endif
 	INFO_LOG(BOOT, "Config dir is: %s", get_writable_config_path("").c_str());
 	INFO_LOG(BOOT, "Data dir is:   %s", get_writable_data_path("").c_str());
 
